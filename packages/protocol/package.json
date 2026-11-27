@@ -1,6 +1,6 @@
 {
   "name": "@xtr-dev/rondevu-protocol",
-  "version": "1.0.0-alpha.0",
+  "version": "1.0.0-alpha.1",
   "description": "Wire protocol, identity and signing primitives shared by the Rondevu signaling server and SDK",
   "type": "module",
   "license": "MIT",

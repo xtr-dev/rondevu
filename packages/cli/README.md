@@ -19,7 +19,7 @@ npx @xtr-dev/rondevu-cli docs      # how to host and connect from code
 | `rondevu whoami` | Who is signed in, and the project set up in this directory. |
 | `rondevu init` | Find or create a project named after the directory, create a secret key for this machine, and write `.rondevu/`. `--project`, `--org`, `--create-org` override the defaults. |
 | `rondevu projects` | List the projects you can see. |
-| `rondevu link --app <name>` | Create an invite link for an app hosted from this directory. `--ttl <seconds>` sets its lifetime. |
+| `rondevu link --app <name>` | Create an invite link for an app hosted from this directory. `--ttl <seconds>` sets its lifetime. `--web` makes a link that opens in a browser, for a host that serves a web app. |
 | `rondevu usage` | Relay usage against the monthly allowance. |
 | `rondevu docs` | The guide to using Rondevu from an app. |
 | `rondevu mcp` | Run as an MCP server on stdin and stdout. |

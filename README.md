@@ -52,6 +52,38 @@ connection.on('message', (data) => console.log(data));
 connection.send('hello');
 ```
 
+## Serve a web app from a link
+
+A host can also serve a web app. Whoever opens the invite link in a browser sees the app, with nothing
+to install and nothing deployed: the page, its scripts and its API calls all travel over the
+peer-to-peer connection to your machine.
+
+```ts
+import { serve } from '@xtr-dev/rondevu-client';
+import { loadConfig, staticFiles, proxyTo } from '@xtr-dev/rondevu-client/node';
+
+const host = await serve({
+  ...(await loadConfig()),
+  app: 'my-app',
+  http: staticFiles('dist', { spa: true }), // a folder of built files
+  // http: proxyTo('http://localhost:3000'), // or a web server already running on this machine
+  // http: (request, { peer }) => new Response('hello'), // or your own handler
+});
+
+const { link } = await host.invite();
+console.log('Open in a browser:', link);
+```
+
+How it behaves:
+
+- **Requests:** `fetch()`, form posts, streaming responses and server-sent events reach the handler.
+  WebSockets and cookies are not carried.
+- **Visitors:** every request carries the visitor's verified public key in the `x-rondevu-peer` header.
+  It stays the same across visits from the same browser, so it can stand in for a login.
+- **Addresses:** each app is shown on an address of its own, derived from the project, the app name and
+  the host's key. Browsers therefore keep apps apart: one app cannot read what another stored.
+- **Programs:** `createFetch(await connect(link))` gives a program a `fetch` for the same app.
+
 ## For coding agents
 
 The CLI doubles as an MCP server, so an agent can sign in (with a person approving in their browser),
@@ -99,6 +131,11 @@ public key. That check runs on the host itself, after the client's identity has 
 | `connection.drained()` | Await between sends when streaming, so the send buffer stays bounded. |
 | `connection.on('message' \| 'close', ...)` | Incoming data; the connection ended. |
 | `connection.peer` | The other side's verified public key. |
+| `serve({ ..., http })` | Serves a web app: answers HTTP requests on every connection, and invite links open the app in a browser. |
+| `createFetch(connection)` | A `fetch` whose requests go to a host that serves HTTP. |
+| `serveHttp(connection, handler)` | Answers HTTP requests on one connection. `serve({ http })` does this for you. |
+| `staticFiles(dir, { spa })` | From `@xtr-dev/rondevu-client/node`: an HTTP handler that serves a directory. |
+| `proxyTo(origin)` | From `@xtr-dev/rondevu-client/node`: an HTTP handler that passes requests to a local web server. |
 | `createConnectToken({ apiKey, app })` | For backends: issues a connect token over HTTPS. |
 | `getUsage({ apiKey })` | Relay usage and allowance of the project's organisation for the current month. |
 | `loadConfig(dir?)` | From `@xtr-dev/rondevu-client/node`: the project, secret key and identity set up by `rondevu init`, ready to spread into `serve()`. |

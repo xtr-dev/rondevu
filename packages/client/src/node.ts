@@ -1,7 +1,9 @@
 import { chmod, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, extname, resolve, sep } from 'node:path';
 import { generateIdentity, isPublicKey } from '@xtr-dev/rondevu-protocol';
 import type { Identity } from '@xtr-dev/rondevu-protocol';
+import { PEER_HEADER } from './http.js';
+import type { HttpHandler } from './http.js';
 
 /**
  * Loads the identity stored at `path`, creating it on first use. A host should
@@ -85,3 +87,115 @@ export async function loadConfig(dir: string = process.cwd()): Promise<ProjectCo
   const server = process.env.RONDEVU_SERVER ?? file.server;
   return { project, apiKey, identity: await loadOrCreateIdentity(`${base}/identity.json`), ...(server ? { server } : {}) };
 }
+
+const CONTENT_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.map': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mp3': 'audio/mpeg',
+  '.pdf': 'application/pdf',
+};
+
+/**
+ * An HTTP handler that serves the files in a directory, for `serve({ http: staticFiles('dist') })`.
+ * A path that names a directory gets its `index.html`. With `spa`, a path that matches no file
+ * and has no file extension also gets the top-level `index.html`, which is what apps with
+ * client-side routing need.
+ *
+ * Only GET and HEAD are answered, and nothing outside the directory can be reached.
+ */
+export function staticFiles(dir: string, options: { spa?: boolean } = {}): HttpHandler {
+  const root = resolve(dir);
+
+  const read = async (path: string): Promise<{ bytes: Buffer; path: string } | null> => {
+    try {
+      const info = await stat(path);
+      if (info.isDirectory()) return await read(`${path}${sep}index.html`);
+      return info.isFile() ? { bytes: await readFile(path), path } : null;
+    } catch {
+      return null;
+    }
+  };
+
+  return async (request) => {
+    if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
+    let pathname: string;
+    try {
+      pathname = decodeURIComponent(new URL(request.url).pathname);
+    } catch {
+      return new Response('Bad request', { status: 400 });
+    }
+    // resolve() collapses any "..", so a path that tries to climb out of the directory no longer starts with it.
+    const target = resolve(root, `.${pathname}`);
+    if (pathname.includes('\0') || (target !== root && !target.startsWith(root + sep))) return new Response('Not found', { status: 404 });
+
+    let file = await read(target);
+    if (!file && options.spa && extname(pathname) === '') file = await read(`${root}${sep}index.html`);
+    if (!file) return new Response('Not found', { status: 404 });
+    return new Response(request.method === 'HEAD' ? null : new Uint8Array(file.bytes), {
+      headers: {
+        'content-type': CONTENT_TYPES[extname(file.path).toLowerCase()] ?? 'application/octet-stream',
+        'content-length': String(file.bytes.byteLength),
+      },
+    });
+  };
+}
+
+/**
+ * An HTTP handler that passes every request on to a web server running on this machine, for
+ * `serve({ http: proxyTo('http://localhost:3000') })`. This puts an existing web app behind
+ * an invite link without changing it.
+ *
+ * The local server receives the visitor's verified public key in the `x-rondevu-peer` header.
+ * WebSockets are not carried; streaming responses and server-sent events are.
+ */
+export function proxyTo(origin: string): HttpHandler {
+  const base = new URL(origin);
+  return async (request) => {
+    const incoming = new URL(request.url);
+    const headers = new Headers(request.headers);
+    // The local server is addressed by its own name, and decides for itself how to encode the answer.
+    headers.delete('host');
+    headers.delete('accept-encoding');
+    const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
+    try {
+      const response = await fetch(new URL(incoming.pathname + incoming.search, base), {
+        method: request.method,
+        headers,
+        body: hasBody ? await request.arrayBuffer() : undefined,
+        // A redirect is the browser's to follow, so that the address it shows stays correct.
+        redirect: 'manual',
+        signal: request.signal,
+      });
+      const responseHeaders = new Headers(response.headers);
+      // fetch has already decoded the body, so the headers describing its encoded form no longer apply.
+      responseHeaders.delete('content-encoding');
+      responseHeaders.delete('content-length');
+      responseHeaders.delete('transfer-encoding');
+      responseHeaders.delete('connection');
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers: responseHeaders });
+    } catch (error) {
+      if (request.signal.aborted) throw error;
+      return new Response(`The app's local server at ${base.origin} did not answer.`, { status: 502 });
+    }
+  };
+}
+
+export { PEER_HEADER };

@@ -59,8 +59,44 @@ Backends can use `POST /v1/tokens` with `Authorization: Bearer <project secret k
 ## Invite links
 
 ```
-https://ronde.vu/c/<project>/<app>#k=<host public key>&t=<token>&s=<server origin>
+https://ronde.vu/c/<project>/<app>#k=<host public key>&t=<token>&s=<server origin>&w=1
 ```
 
-`t` is absent for public apps and `s` when the default server is used. Everything after `#` stays in the
-client and is never sent to a web server.
+`t` is absent for public apps and `s` when the default server is used. `w=1` marks a host that serves a
+web app (see below); it is absent otherwise. Everything after `#` stays in the client and is never sent
+to a web server.
+
+## HTTP over a connection
+
+A host can answer HTTP requests on its connections. Such a connection carries nothing else.
+
+Every request has a number chosen by the client, unique on the connection. Text messages are JSON:
+
+| Message | Direction | Meaning |
+| --- | --- | --- |
+| `{"t":"req","id","method","url","headers","body"}` | client → host | Start of a request. `url` is a path with query; `headers` is a list of `[name, value]` pairs; `body` says whether body bytes follow. |
+| `{"t":"res","id","status","statusText","headers"}` | host → client | Start of the response. |
+| `{"t":"end","id"}` | both | The request body, or the response body, is complete. |
+| `{"t":"err","id","message"}` | host → client | The request failed. Before `res` it stands for a 502 response; after it, the body is cut short. |
+| `{"t":"cancel","id"}` | client → host | The client no longer wants the response. |
+
+Binary messages carry body bytes: the request number as four bytes, big-endian, followed by at most
+15 KB of data. A request without a body is complete with its `req` message; one with a body is complete
+at `end`. Requests may overlap, and responses stream.
+
+The host sets the `x-rondevu-peer` request header to the client's verified public key, replacing any
+value the client sent.
+
+## Addresses of web apps
+
+A browser that opens an invite link with `w=1` is sent to
+
+```
+https://<label>.ronde.vu/__rondevu/open#p=<project>&a=<app>&k=<host key>&t=<token>&s=<server>
+```
+
+where `<label>` is the SHA-256 hash of `rondevu-app-origin-v1\n<project>\n<app>\n<host key>`, written
+as 52 lowercase base32 characters. The page there checks that the invite it was given hashes to the
+address it is running on before it connects, so only the host named by an address can supply the app
+shown on it. It then connects as a client, and a service worker answers every request on the address,
+other than those under `/__rondevu/`, by sending it to the host as described above.

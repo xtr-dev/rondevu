@@ -113,9 +113,10 @@ export async function runMcpServer(version: string): Promise<void> {
         directory,
         app: z.string().describe('App name, as passed to serve(). Lowercase letters, digits and hyphens.'),
         ttlSeconds: z.number().int().min(60).max(30 * 24 * 3600).optional().describe('How long the link stays valid. Default 24 hours.'),
+        web: z.boolean().optional().describe('Set to true when the host serves a web app (it was started with the `http` option). The link then opens the app in a browser.'),
       },
     },
-    ({ directory: dir, app, ttlSeconds }) => respond(() => createInviteLink({ dir, app, ttlSeconds })),
+    ({ directory: dir, app, ttlSeconds, web }) => respond(() => createInviteLink({ dir, app, ttlSeconds, web })),
   );
 
   server.registerTool(

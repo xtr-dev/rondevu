@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Guestbook</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <h1>Guestbook</h1>
+    <p class="sub">Served from a program on someone's computer, over Rondevu. <span id="visitors"></span></p>
+    <form id="form">
+      <input id="name" placeholder="Your name" maxlength="40" autocomplete="off" />
+      <input id="text" placeholder="Write something" maxlength="500" required autocomplete="off" />
+      <button>Sign</button>
+    </form>
+    <p id="error" hidden></p>
+    <p id="empty" class="sub">No entries yet.</p>
+    <ul id="entries"></ul>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

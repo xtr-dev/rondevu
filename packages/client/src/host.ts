@@ -10,6 +10,8 @@ import type { Access, IceServer, Identity, ServerMessage, SignalData } from '@xt
 import { Connection } from './connection.js';
 import { Emitter } from './emitter.js';
 import { RondevuError } from './errors.js';
+import { serveHttp } from './http.js';
+import type { HttpHandler } from './http.js';
 import { candidateToJson, resolveRtc } from './rtc.js';
 import type { RtcImplementation } from './rtc.js';
 import { SignalingSocket } from './signaling.js';
@@ -49,6 +51,13 @@ export interface ServeOptions {
   relayOnly?: boolean;
   /** How long a client has to complete a connection after being introduced. Default 30 seconds. */
   connectTimeoutMs?: number;
+  /**
+   * Serves a web app: every connection answers HTTP requests with this handler, and invite
+   * links open the app when someone opens them in a browser. Use `staticFiles()` or `proxyTo()`
+   * from `@xtr-dev/rondevu-client/node`, or any function from a Request to a Response.
+   * Connections of such a host carry only HTTP; `send` and `message` are not available on them.
+   */
+  http?: HttpHandler;
 }
 
 export interface HostEvents extends Record<string, unknown> {
@@ -155,7 +164,7 @@ export class Host extends Emitter<HostEvents> {
 
   private linkBase() {
     const { project, app, server } = this.options;
-    return { project, app, server: server && server !== DEFAULT_SERVER ? server : undefined };
+    return { project, app, server: server && server !== DEFAULT_SERVER ? server : undefined, web: this.options.http ? true : undefined };
   }
 
   private async openSignaling(): Promise<void> {
@@ -330,6 +339,7 @@ export class Host extends Emitter<HostEvents> {
     const connection = new Connection(pc, channel, session.peer);
     this.connections.add(connection);
     connection.on('close', () => this.connections.delete(connection));
+    if (this.options.http) serveHttp(connection, this.options.http);
     this.emit('connection', connection);
   }
 

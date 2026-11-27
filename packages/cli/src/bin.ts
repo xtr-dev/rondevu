@@ -34,6 +34,7 @@ Usage: rondevu <command> [options]
   projects              List the projects you can see.
   link --app <name>     Create an invite link for an app hosted from this directory.
     --ttl <seconds>     How long the link stays valid (default: 24 hours).
+    --web               The app serves a web app (started with the http option): the link opens it in a browser.
   usage                 Show relay usage against the monthly allowance.
   docs                  Print the guide to using Rondevu from an app. Agents: read this first.
   mcp                   Run as an MCP server on stdin/stdout, offering the same actions as tools.
@@ -67,6 +68,7 @@ async function main(): Promise<void> {
       'create-org': { type: 'string' },
       app: { type: 'string' },
       ttl: { type: 'string' },
+      web: { type: 'boolean' },
       dir: { type: 'string' },
       json: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
@@ -133,7 +135,7 @@ async function main(): Promise<void> {
       if (!values.app) throw new CliError('Pass the app name: `rondevu link --app <name>`.');
       const ttlSeconds = values.ttl === undefined ? undefined : Number(values.ttl);
       if (ttlSeconds !== undefined && !Number.isInteger(ttlSeconds)) throw new CliError('--ttl must be a whole number of seconds.');
-      const result = await createInviteLink({ dir: values.dir, app: values.app, ttlSeconds });
+      const result = await createInviteLink({ dir: values.dir, app: values.app, ttlSeconds, web: values.web });
       return output(result, result.link);
     }
     case 'usage': {

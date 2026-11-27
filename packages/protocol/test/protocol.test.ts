@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appOriginLabel,
   extractFingerprints,
   formatInviteLink,
   fromBase64Url,
   generateIdentity,
   helloSigningInput,
   isAppName,
+  isAppOriginLabel,
   isProjectId,
   parseInviteLink,
   parsePeerMessage,
@@ -124,6 +126,30 @@ describe('invite links', () => {
     expect(parseInviteLink(link)).toEqual(invite);
     expect(link.split('#')[0]).not.toContain('abc.def');
     expect(link.split('#')[0]).not.toContain(publicKey);
+  });
+
+  it('marks links of hosts that serve a web app, and leaves other links as they were', async () => {
+    const { publicKey } = await generateIdentity();
+    const invite = { project: 'prj_0123456789abcdef', app: 'chat', hostKey: publicKey };
+    expect(formatInviteLink(invite)).not.toContain('w=');
+    expect(parseInviteLink(formatInviteLink(invite)).web).toBeUndefined();
+    expect(parseInviteLink(formatInviteLink({ ...invite, web: true })).web).toBe(true);
+  });
+
+  it('derives a stable address label that differs per project, app and host', async () => {
+    const [first, second] = await Promise.all([generateIdentity(), generateIdentity()]);
+    const invite = { project: 'prj_0123456789abcdef', app: 'chat', hostKey: first.publicKey };
+    const label = await appOriginLabel(invite);
+    expect(isAppOriginLabel(label)).toBe(true);
+    expect(await appOriginLabel({ ...invite })).toBe(label);
+    const others = await Promise.all([
+      appOriginLabel({ ...invite, app: 'notes' }),
+      appOriginLabel({ ...invite, project: 'prj_fedcba9876543210' }),
+      appOriginLabel({ ...invite, hostKey: second.publicKey }),
+    ]);
+    expect(new Set([label, ...others]).size).toBe(4);
+    expect(isAppOriginLabel('api')).toBe(false);
+    expect(isAppOriginLabel(label.toUpperCase())).toBe(false);
   });
 
   it('rejects links without a valid host key or path', () => {

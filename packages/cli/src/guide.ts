@@ -43,6 +43,35 @@ Data flows directly between the two over WebRTC and is encrypted end to end.
 - \`rondevu link --app my-app\` (MCP: \`create_invite_link\`) makes an invite link without touching the app.
 - The host process must keep running; it reconnects to the service by itself.
 
+## Serving a web app that opens from a link
+
+To let people use an app in their browser with nothing to install and nothing deployed, serve it
+over HTTP through Rondevu. Whoever opens the invite link sees the app.
+
+    import { serve } from '@xtr-dev/rondevu-client';
+    import { loadConfig, staticFiles, proxyTo } from '@xtr-dev/rondevu-client/node';
+
+    const host = await serve({
+      ...(await loadConfig()),
+      app: 'my-app',
+      http: staticFiles('dist', { spa: true }),      // a folder of built files
+      // http: proxyTo('http://localhost:3000'),     // or a web server already running here
+      // http: (request, { peer }) => new Response('hi'),   // or your own handler
+    });
+    const { link } = await host.invite();
+    console.log(link);   // opening this in a browser shows the app
+
+- The page's own fetch() calls, form posts and server-sent events all reach the handler. Use
+  relative or root-relative URLs ("/api/items"), as on any website.
+- WebSockets are not carried. Use fetch and server-sent events instead.
+- Cookies are not carried either. Every request has the visitor's verified public key in the
+  \`x-rondevu-peer\` header (and as \`peer\` for a handler function); it is the same on every visit
+  from the same browser, so use it to tell visitors apart instead of a login.
+- A host started with \`http\` only serves HTTP: \`connection.send\` and \`message\` are not for it.
+- \`rondevu link --app my-app --web\` (MCP: \`create_invite_link\` with \`web: true\`) makes such a link
+  without touching the app.
+- A program can use the app's HTTP interface too: \`createFetch(await connect(link))\` returns a fetch.
+
 ## Connecting (Node or a browser)
 
     import { connect } from '@xtr-dev/rondevu-client';

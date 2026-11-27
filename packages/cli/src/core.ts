@@ -336,7 +336,13 @@ export async function usage(dir: string = process.cwd()): Promise<UsageSummary[]
  * host started with `loadConfig()` from the same directory. It does not need the
  * host to be running yet.
  */
-export async function createInviteLink(options: { dir?: string; app: string; ttlSeconds?: number }): Promise<{ link: string; expiresAt: number }> {
+export async function createInviteLink(options: {
+  dir?: string;
+  app: string;
+  ttlSeconds?: number;
+  /** Set for a host started with `http`, so the link opens the web app in a browser. */
+  web?: boolean;
+}): Promise<{ link: string; expiresAt: number }> {
   const config = await loadConfig(resolve(options.dir ?? process.cwd())).catch((error: Error) => {
     throw new CliError(error.message);
   });
@@ -354,6 +360,7 @@ export async function createInviteLink(options: { dir?: string; app: string; ttl
     hostKey: config.identity.publicKey,
     token,
     server: config.server,
+    web: options.web || undefined,
   });
   return { link, expiresAt };
 }
