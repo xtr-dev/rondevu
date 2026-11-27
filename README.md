@@ -1,0 +1,115 @@
+# Rondevu
+
+Rondevu lets apps connect to each other directly, peer-to-peer, from any machine: a laptop behind a
+home router, a CI runner, a browser tab. An app calls `serve()`, hands out an invite link, and clients
+call `connect()`. Data flows over WebRTC between the two peers; the Rondevu service only introduces them.
+
+It is built for apps that are written and run by coding agents, which need a way to let other people or
+programs reach what they just built without deploying it or opening ports.
+
+> **Status: alpha.** This is a rewrite of the earlier `@xtr-dev/rondevu-client` (0.x). The API is not
+> compatible with 0.x, and the hosted service does not run this version yet.
+
+## Quick start
+
+```bash
+npm install @xtr-dev/rondevu-client
+npm install @roamhq/wrtc   # only in Node; browsers have WebRTC built in
+```
+
+Host an app (Node 22+):
+
+```ts
+import { serve } from '@xtr-dev/rondevu-client';
+import { loadOrCreateIdentity } from '@xtr-dev/rondevu-client/node';
+
+const host = await serve({
+  project: 'prj_...',                 // project id
+  app: 'my-app',                      // any name; clients connect to it
+  apiKey: process.env.RONDEVU_KEY!,   // project secret key, rdv_sk_...
+  identity: await loadOrCreateIdentity('.rondevu/identity.json'),
+});
+
+host.on('connection', (connection) => {
+  console.log('connected:', connection.peer);          // the client's verified public key
+  connection.on('message', (data) => connection.send(`echo ${data}`));
+});
+
+const { link } = await host.invite({ ttlSeconds: 3600 });
+console.log('Share this link:', link);
+```
+
+Connect to it (Node or browser):
+
+```ts
+import { connect } from '@xtr-dev/rondevu-client';
+
+const connection = await connect(link);
+connection.on('message', (data) => console.log(data));
+connection.send('hello');
+```
+
+## Who can connect
+
+A host chooses how clients are admitted:
+
+| `access` | Who the service introduces to the host |
+| --- | --- |
+| `token` (default) | Only clients holding an invite created by `host.invite()` or `createConnectToken()`. |
+| `public` | Anyone who has `host.link`. |
+
+On top of that, a host can pass `authorize: (peer) => boolean` to accept or refuse each client by its
+public key. That check runs on the host itself, after the client's identity has been verified.
+
+## Security model
+
+- Every peer has an Ed25519 identity. Its public key is its address.
+- When two peers set up a connection, each signs the fingerprint of the certificate it will use for the
+  encrypted WebRTC connection. The other side verifies that signature before connecting.
+- An invite link contains the host's public key, so a client that connects through a link only accepts
+  that exact host. Neither the signaling service nor a relay can read, alter or impersonate the traffic.
+- A client that calls `connect()` with a project and app but **no** `hostKey` trusts the service to
+  introduce an honest host. Use links, or pass `hostKey`, whenever that matters.
+- The project secret key (`rdv_sk_...`) lets its holder host apps in the project. Keep it on the host;
+  never ship it to clients or browsers.
+
+## API
+
+| | |
+| --- | --- |
+| `serve(options)` | Registers a host and resolves to a `Host`. Reconnects to the service on its own. |
+| `host.invite({ ttlSeconds })` | Creates an invite link (default lifetime 24 hours). |
+| `host.link` | Link without a token, for `public` apps. |
+| `host.on('connection' \| 'signaling' \| 'error', ...)` | New client; link to the service went down or came back; host stopped for good. |
+| `connect(link)` / `connect(options)` | Resolves to a `Connection` once it is open and verified. |
+| `connection.send(data)` | Sends a string or binary message, reliably and in order. |
+| `connection.drained()` | Await between sends when streaming, so the send buffer stays bounded. |
+| `connection.on('message' \| 'close', ...)` | Incoming data; the connection ended. |
+| `connection.peer` | The other side's verified public key. |
+| `createConnectToken({ apiKey, app })` | For backends: issues a connect token over HTTPS. |
+| `loadOrCreateIdentity(path)` | From `@xtr-dev/rondevu-client/node`: a persistent identity, stored owner-readable only. |
+
+Failed calls reject with a `RondevuError` whose `code` says why: `unauthorized`, `no_host`, `rejected`,
+`untrusted_peer`, `timeout`, `failed`, and others listed in `src/errors.ts`.
+
+A dropped connection is not re-established automatically: listen for `close` and call `connect()` again.
+
+## Packages
+
+| Package | |
+| --- | --- |
+| [`packages/client`](packages/client) | The SDK, `@xtr-dev/rondevu-client`. |
+| [`packages/protocol`](packages/protocol) | Wire messages and signing rules shared with the service. See [docs/protocol.md](docs/protocol.md). |
+
+## Development
+
+```bash
+npm install
+npm test        # builds both packages and runs the protocol unit tests
+```
+
+The end-to-end tests need the signaling service and live with it.
+
+## License
+
+MIT
