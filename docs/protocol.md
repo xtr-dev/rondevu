@@ -24,7 +24,8 @@ The text frame `ping` is answered with `pong` at any time.
 1. Client sends `{"t":"connect","ref":"<any id>","host":"<public key, optional>"}`.
 2. The server picks a matching host and sends both peers
    `{"t":"session","session","peer":"<other side's public key>","iceServers":[...]}`. The client's copy
-   echoes `ref`. If no host matches: `{"t":"error","code":"no_host","ref"}`.
+   echoes `ref`. The frame carries `"relay":"quota_exceeded"` when the service left its relay out of
+   `iceServers` because the organisation's relay allowance is used up. If no host matches: `{"t":"error","code":"no_host","ref"}`.
 3. Peers exchange `{"t":"signal","session","data"}` frames, which the server relays unchanged:
    - `{"kind":"offer","sdp","signature"}` from the client,
    - `{"kind":"answer","sdp","signature"}` from the host,

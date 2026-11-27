@@ -87,10 +87,19 @@ public key. That check runs on the host itself, after the client's identity has 
 | `connection.on('message' \| 'close', ...)` | Incoming data; the connection ended. |
 | `connection.peer` | The other side's verified public key. |
 | `createConnectToken({ apiKey, app })` | For backends: issues a connect token over HTTPS. |
+| `getUsage({ apiKey })` | Relay usage and allowance of the project's organisation for the current month. |
 | `loadOrCreateIdentity(path)` | From `@xtr-dev/rondevu-client/node`: a persistent identity, stored owner-readable only. |
 
 Failed calls reject with a `RondevuError` whose `code` says why: `unauthorized`, `no_host`, `rejected`,
 `untrusted_peer`, `timeout`, `failed`, and others listed in `src/errors.ts`.
+
+## Direct and relayed connections
+
+Peers connect directly whenever their networks allow it. When they do not, traffic goes through the
+Rondevu relay, still encrypted end-to-end. Relayed traffic counts against the organisation's monthly
+allowance; once that is used up, new sessions are no longer offered the relay and only direct
+connections succeed. Pass `relayOnly: true` to `serve()` or `connect()` to always use the relay, which
+hides your IP addresses from the other peer.
 
 A dropped connection is not re-established automatically: listen for `close` and call `connect()` again.
 

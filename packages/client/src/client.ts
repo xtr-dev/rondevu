@@ -31,12 +31,17 @@ export interface ConnectOptions {
   rtc?: RtcImplementation;
   /** Overrides the ICE servers provided by the signaling server. */
   iceServers?: IceServer[];
+  /**
+   * Only connect through the relay, never directly. This hides the machine's
+   * IP addresses from the other peer, at the cost of relay usage and latency.
+   */
+  relayOnly?: boolean;
   /** Total time allowed to establish the connection. Default 30 seconds. */
   timeoutMs?: number;
 }
 
 /** Runtime options that an invite link does not carry. */
-export type ConnectLinkOptions = Pick<ConnectOptions, 'identity' | 'rtc' | 'iceServers' | 'timeoutMs'>;
+export type ConnectLinkOptions = Pick<ConnectOptions, 'identity' | 'rtc' | 'iceServers' | 'relayOnly' | 'timeoutMs'>;
 
 /**
  * Connects to a host. Accepts an invite link from `host.invite()` / `host.link`,
@@ -71,6 +76,8 @@ export async function connect(target: string | ConnectOptions, extra: ConnectLin
     /** True once an answer has been accepted for processing, so a repeated answer is ignored. */
     let answerSeen = false;
     let settled = false;
+    /** True when the service withheld its relay because the project's monthly allowance is used up. */
+    let relayWithheld = false;
     const queuedCandidates: Record<string, unknown>[] = [];
 
     const fail = (error: RondevuError) => {
@@ -93,7 +100,10 @@ export async function connect(target: string | ConnectOptions, extra: ConnectLin
       }
       session = id;
       hostKey = peer;
-      pc = new rtc.RTCPeerConnection({ iceServers: options.iceServers ?? iceServers });
+      pc = new rtc.RTCPeerConnection({
+        iceServers: options.iceServers ?? iceServers,
+        iceTransportPolicy: options.relayOnly ? 'relay' : 'all',
+      });
       const channel = pc.createDataChannel('rondevu');
       // Registered before the local description is set, so no early candidate is missed.
       pc.onicecandidate = (event) => {
@@ -102,7 +112,15 @@ export async function connect(target: string | ConnectOptions, extra: ConnectLin
         }
       };
       pc.onconnectionstatechange = () => {
-        if (pc!.connectionState === 'failed') fail(new RondevuError('failed', 'Could not establish a route to the host'));
+        if (pc!.connectionState !== 'failed') return;
+        fail(
+          new RondevuError(
+            'failed',
+            relayWithheld
+              ? 'Could not establish a direct route to the host, and no relay was offered because the relay allowance of this project for the month is used up'
+              : 'Could not establish a route to the host',
+          ),
+        );
       };
       channel.onopen = () => {
         if (settled) return;
@@ -144,7 +162,9 @@ export async function connect(target: string | ConnectOptions, extra: ConnectLin
     signaling.onMessage = (message: ServerMessage) => {
       switch (message.t) {
         case 'session':
-          if (message.ref === ref && !session) start(message.session, message.peer, message.iceServers).catch(onError);
+          if (message.ref !== ref || session) return;
+          relayWithheld = message.relay === 'quota_exceeded';
+          start(message.session, message.peer, message.iceServers).catch(onError);
           return;
         case 'signal':
           if (message.session !== session) return;
@@ -173,6 +193,31 @@ export async function connect(target: string | ConnectOptions, extra: ConnectLin
 
     signaling.send({ t: 'connect', ref, host: options.hostKey });
   });
+}
+
+export interface Usage {
+  /** Calendar month the numbers cover, as `YYYY-MM` in UTC. */
+  period: string;
+  plan: string;
+  relay: {
+    /** Bytes relayed this period by all projects of the organisation. */
+    usedBytes: number;
+    /** Monthly relay allowance of the organisation's plan. */
+    limitBytes: number;
+    /** True when the allowance is used up and new sessions are not offered the relay. */
+    exceeded: boolean;
+  };
+}
+
+/** Reads the relay usage of the organisation that owns the project. Needs the project secret key. */
+export async function getUsage(options: { apiKey: string; server?: string }): Promise<Usage> {
+  const response = await fetch(new URL('/v1/usage', options.server ?? DEFAULT_SERVER), {
+    headers: { Authorization: `Bearer ${options.apiKey}` },
+  });
+  if (!response.ok) {
+    throw new RondevuError(response.status === 401 ? 'unauthorized' : 'unavailable', `HTTP ${response.status}`);
+  }
+  return (await response.json()) as Usage;
 }
 
 /**

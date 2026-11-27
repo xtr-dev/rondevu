@@ -84,6 +84,12 @@ export interface SessionMessage {
   /** Present for the client: the `ref` of its connect request. */
   ref?: string;
   iceServers: IceServer[];
+  /**
+   * Present when the service has a relay but did not offer it for this session
+   * because the organisation used up its relay allowance for the month. The
+   * peers can still connect directly; only connections that need the relay fail.
+   */
+  relay?: 'quota_exceeded';
 }
 
 export interface ClosedMessage {

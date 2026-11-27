@@ -42,6 +42,11 @@ export interface ServeOptions {
   rtc?: RtcImplementation;
   /** Overrides the ICE servers provided by the signaling server. */
   iceServers?: IceServer[];
+  /**
+   * Only connect through the relay, never directly. This hides the machine's
+   * IP addresses from the other peer, at the cost of relay usage and latency.
+   */
+  relayOnly?: boolean;
   /** How long a client has to complete a connection after being introduced. Default 30 seconds. */
   connectTimeoutMs?: number;
 }
@@ -281,7 +286,10 @@ export class Host extends Emitter<HostEvents> {
       // The session may have timed out or been closed while the checks above were running.
       if (this.sessions.get(id) !== session) return;
 
-      const pc = new this.rtc.RTCPeerConnection({ iceServers: this.options.iceServers ?? session.iceServers });
+      const pc = new this.rtc.RTCPeerConnection({
+        iceServers: this.options.iceServers ?? session.iceServers,
+        iceTransportPolicy: this.options.relayOnly ? 'relay' : 'all',
+      });
       session.pc = pc;
       pc.onicecandidate = (event) => {
         if (event.candidate) {
