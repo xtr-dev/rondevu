@@ -2,7 +2,7 @@
 
 The Rondevu command line, and the same actions as an MCP server for coding agents. It signs you in,
 sets a directory up to host apps, and makes invite links. The apps themselves use
-[`@xtr-dev/rondevu-client`](../client).
+[`@xtr-dev/rondevu-client`](https://www.npmjs.com/package/@xtr-dev/rondevu-client).
 
 ```bash
 npx @xtr-dev/rondevu-cli login     # opens nothing itself: prints a URL to approve in your browser

@@ -4,6 +4,15 @@
   "description": "Rondevu command line and MCP server: sign in, set up a project, and hand out invite links, for people and coding agents",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xtr-dev/rondevu.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://ronde.vu",
+  "publishConfig": {
+    "access": "public"
+  },
   "bin": {
     "rondevu": "dist/bin.js"
   },

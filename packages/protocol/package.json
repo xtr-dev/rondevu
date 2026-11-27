@@ -4,6 +4,15 @@
   "description": "Wire protocol, identity and signing primitives shared by the Rondevu signaling server and SDK",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xtr-dev/rondevu.git",
+    "directory": "packages/protocol"
+  },
+  "homepage": "https://ronde.vu",
+  "publishConfig": {
+    "access": "public"
+  },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {

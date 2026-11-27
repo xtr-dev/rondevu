@@ -4,6 +4,15 @@
   "description": "Rondevu SDK: let apps connect peer-to-peer over WebRTC with end-to-end verified identities",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xtr-dev/rondevu.git",
+    "directory": "packages/client"
+  },
+  "homepage": "https://ronde.vu",
+  "publishConfig": {
+    "access": "public"
+  },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
