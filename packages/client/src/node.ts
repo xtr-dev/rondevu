@@ -37,3 +37,51 @@ export async function loadOrCreateIdentity(path: string): Promise<Identity> {
   await chmod(path, 0o600);
   return identity;
 }
+
+/** Everything `serve()` needs except the app name, as set up by `rondevu init`. */
+export interface ProjectConfig {
+  project: string;
+  apiKey: string;
+  identity: Identity;
+  /** Present only when the project uses a signaling server other than the hosted one. */
+  server?: string;
+}
+
+/** Directory, relative to the project root, where `rondevu init` keeps its files. */
+export const CONFIG_DIR = '.rondevu';
+
+async function readJsonFile<T>(path: string): Promise<Partial<T>> {
+  try {
+    return JSON.parse(await readFile(path, 'utf8')) as Partial<T>;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
+    throw error;
+  }
+}
+
+/**
+ * Loads the project set up by `rondevu init` in `dir`: the project id from
+ * `.rondevu/project.json`, the secret key from `.rondevu/credentials.json`, and
+ * the host identity from `.rondevu/identity.json` (created on first use).
+ *
+ * The environment variables RONDEVU_PROJECT, RONDEVU_API_KEY and RONDEVU_SERVER
+ * take precedence, so a deployed app can be configured without the files.
+ *
+ * Use it as `serve({ ...(await loadConfig()), app: 'my-app' })`.
+ */
+export async function loadConfig(dir: string = process.cwd()): Promise<ProjectConfig> {
+  const base = `${dir}/${CONFIG_DIR}`;
+  const file = await readJsonFile<{ project: string; server: string }>(`${base}/project.json`);
+  const credentials = await readJsonFile<{ apiKey: string }>(`${base}/credentials.json`);
+
+  const project = process.env.RONDEVU_PROJECT ?? file.project;
+  const apiKey = process.env.RONDEVU_API_KEY ?? credentials.apiKey;
+  if (!project || !apiKey) {
+    throw new Error(
+      `No Rondevu project is set up in ${dir}. Run \`npx @xtr-dev/rondevu-cli init\` there, ` +
+        'or set RONDEVU_PROJECT and RONDEVU_API_KEY.',
+    );
+  }
+  const server = process.env.RONDEVU_SERVER ?? file.server;
+  return { project, apiKey, identity: await loadOrCreateIdentity(`${base}/identity.json`), ...(server ? { server } : {}) };
+}

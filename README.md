@@ -17,18 +17,21 @@ npm install @xtr-dev/rondevu-client
 npm install @roamhq/wrtc   # only in Node; browsers have WebRTC built in
 ```
 
+Sign in and set the app's directory up, once:
+
+```bash
+npx @xtr-dev/rondevu-cli login    # approve in your browser
+npx @xtr-dev/rondevu-cli init     # creates a project and writes .rondevu/
+```
+
 Host an app (Node 22+):
 
 ```ts
 import { serve } from '@xtr-dev/rondevu-client';
-import { loadOrCreateIdentity } from '@xtr-dev/rondevu-client/node';
+import { loadConfig } from '@xtr-dev/rondevu-client/node';
 
-const host = await serve({
-  project: 'prj_...',                 // project id
-  app: 'my-app',                      // any name; clients connect to it
-  apiKey: process.env.RONDEVU_KEY!,   // project secret key, rdv_sk_...
-  identity: await loadOrCreateIdentity('.rondevu/identity.json'),
-});
+// loadConfig() reads the project id, secret key and host identity that `init` put in .rondevu/
+const host = await serve({ ...(await loadConfig()), app: 'my-app' });   // any app name; clients connect to it
 
 host.on('connection', (connection) => {
   console.log('connected:', connection.peer);          // the client's verified public key
@@ -47,6 +50,16 @@ import { connect } from '@xtr-dev/rondevu-client';
 const connection = await connect(link);
 connection.on('message', (data) => console.log(data));
 connection.send('hello');
+```
+
+## For coding agents
+
+The CLI doubles as an MCP server, so an agent can sign in (with a person approving in their browser),
+set a project up and create invite links by calling tools. Its `docs` tool returns a guide written for
+agents. See [`packages/cli`](packages/cli).
+
+```bash
+claude mcp add rondevu -- npx -y @xtr-dev/rondevu-cli mcp
 ```
 
 ## Who can connect
@@ -88,6 +101,7 @@ public key. That check runs on the host itself, after the client's identity has 
 | `connection.peer` | The other side's verified public key. |
 | `createConnectToken({ apiKey, app })` | For backends: issues a connect token over HTTPS. |
 | `getUsage({ apiKey })` | Relay usage and allowance of the project's organisation for the current month. |
+| `loadConfig(dir?)` | From `@xtr-dev/rondevu-client/node`: the project, secret key and identity set up by `rondevu init`, ready to spread into `serve()`. |
 | `loadOrCreateIdentity(path)` | From `@xtr-dev/rondevu-client/node`: a persistent identity, stored owner-readable only. |
 
 Failed calls reject with a `RondevuError` whose `code` says why: `unauthorized`, `no_host`, `rejected`,
@@ -108,13 +122,14 @@ A dropped connection is not re-established automatically: listen for `close` and
 | Package | |
 | --- | --- |
 | [`packages/client`](packages/client) | The SDK, `@xtr-dev/rondevu-client`. |
+| [`packages/cli`](packages/cli) | The `rondevu` command line and MCP server, `@xtr-dev/rondevu-cli`. |
 | [`packages/protocol`](packages/protocol) | Wire messages and signing rules shared with the service. See [docs/protocol.md](docs/protocol.md). |
 
 ## Development
 
 ```bash
 npm install
-npm test        # builds both packages and runs the protocol unit tests
+npm test        # builds the packages and runs the protocol unit tests
 ```
 
 The end-to-end tests need the signaling service and live with it.

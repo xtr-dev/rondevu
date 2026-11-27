@@ -1,0 +1,30 @@
+{
+  "name": "@xtr-dev/rondevu-cli",
+  "version": "1.0.0-alpha.0",
+  "description": "Rondevu command line and MCP server: sign in, set up a project, and hand out invite links, for people and coding agents",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "rondevu": "dist/bin.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@xtr-dev/rondevu-client": "1.0.0-alpha.0",
+    "@xtr-dev/rondevu-protocol": "1.0.0-alpha.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -6,7 +6,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build -w @xtr-dev/rondevu-protocol && npm run build -w @xtr-dev/rondevu-client",
+    "build": "npm run build -w @xtr-dev/rondevu-protocol && npm run build -w @xtr-dev/rondevu-client && npm run build -w @xtr-dev/rondevu-cli",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run build && npm run test --workspaces --if-present"
   },
